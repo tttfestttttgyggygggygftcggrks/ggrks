@@ -1,0 +1,208 @@
+<!-- fermat-quiz: Single-file 4-choice quiz about Fermat's Last Theorem
+
+Instructions to deploy on GitHub Pages:
+1. Create a new GitHub repository (e.g. "fermat-quiz").
+2. Add this file as `index.html` in the repository root and commit.
+3. In GitHub repo -> Settings -> Pages, select branch `main` (or `master`) and folder `/ (root)`, then Save.
+4. Your site will be available at `https://<your-username>.github.io/<repo-name>/` after a minute.
+
+This single file contains HTML, CSS and JavaScript. Edit questions inside the `QUESTIONS` array in the script if you want to change content.
+-->
+
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>フェルマーの最終定理クイズ — 4択</title>
+  <meta name="description" content="フェルマーの最終定理に関する4択クイズ。GitHub Pagesで動作します。" />
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent1: #6ee7b7; --accent2: #7c3aed; --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.04);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; min-height:100vh; background: radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.12), transparent 10%), radial-gradient(1000px 500px at 90% 90%, rgba(110,231,183,0.06), transparent 5%), var(--bg); color:#e6eef8; -webkit-font-smoothing:antialiased;}
+    .wrap{max-width:900px; margin:42px auto; padding:28px;}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:14px; padding:28px; box-shadow:0 8px 30px rgba(2,6,23,0.7); border:1px solid rgba(255,255,255,0.03)}
+
+    header{display:flex; gap:16px; align-items:center;}
+    .logo{width:56px; height:56px; border-radius:12px; display:grid; place-items:center; font-weight:700; font-size:20px; background:linear-gradient(135deg,var(--accent2),var(--accent1)); color:#021017; box-shadow:0 6px 18px rgba(124,58,237,0.18);}
+    h1{margin:0; font-size:20px}
+    p.lead{margin:6px 0 0; color:var(--muted); font-size:13px}
+
+    .progress{height:10px; background:rgba(255,255,255,0.04); border-radius:999px; margin:18px 0; overflow:hidden}
+    .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--accent1),var(--accent2)); transition:width 400ms ease}
+
+    .question{font-size:18px; margin:8px 0 18px}
+    .choices{display:grid; gap:10px}
+    .choice{background:var(--glass); border-radius:10px; padding:12px 14px; cursor:pointer; border:1px solid rgba(255,255,255,0.03); transition:transform 140ms ease, box-shadow 140ms ease; user-select:none}
+    .choice:hover{transform:translateY(-4px); box-shadow:0 8px 24px rgba(2,6,23,0.6)}
+    .choice.selected{outline:2px solid rgba(255,255,255,0.05)}
+    .meta{display:flex; justify-content:space-between; align-items:center; margin-top:16px}
+
+    .btn{background:linear-gradient(90deg,var(--accent2),var(--accent1)); border:none; color:#021017; font-weight:700; padding:10px 14px; border-radius:10px; cursor:pointer}
+    .btn.ghost{background:transparent; color:var(--muted); border:1px solid rgba(255,255,255,0.04)}
+
+    .result{display:none; text-align:center; padding:18px}
+    .result.show{display:block}
+    .score{font-size:38px; font-weight:800; margin:8px 0}
+    .small{font-size:13px; color:var(--muted)}
+
+    footer{display:flex; gap:8px; justify-content:space-between; align-items:center; margin-top:18px}
+    .hint{color:var(--muted); font-size:13px}
+
+    @media (max-width:600px){.wrap{padding:18px} .card{padding:18px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="main">
+      <header>
+        <div class="logo">FQ</div>
+        <div>
+          <h1>フェルマーの最終定理 — 4択クイズ</h1>
+          <p class="lead">数学史の名命題についての短いクイズ。全問回答して結果を確認しよう。</p>
+        </div>
+      </header>
+
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+      <div id="quiz-area">
+        <div class="question" id="q-text">読み込み中...</div>
+        <div class="choices" id="choices"></div>
+
+        <div class="meta">
+          <div class="left">
+            <button id="nextBtn" class="btn">次へ</button>
+            <button id="skipBtn" class="btn ghost">スキップ</button>
+          </div>
+          <div class="right small" id="qcount">0 / 0</div>
+        </div>
+      </div>
+
+      <div id="result" class="result">
+        <div class="score" id="score"></div>
+        <div class="small" id="detail"></div>
+        <div style="margin-top:12px">
+          <button id="retryBtn" class="btn">もう一度</button>
+          <button id="shareBtn" class="btn ghost">結果をコピー</button>
+        </div>
+      </div>
+
+      <footer style="margin-top:18px">
+        <div class="hint">※このクイズは学習用途の簡易クイズです。説明は各問題の正解後に表示されます。</div>
+        <div class="small">Made for GitHub Pages</div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // --- QUESTIONS: 編集するならここを変える ---
+    const QUESTIONS = [
+      {
+        q: 'フェルマーの最終定理はどんな命題？',
+        choices: [
+          '任意の自然数 n に対して x^n + y^n = z^n の解が無限に存在する',
+          'n=2 を除く n>2 の整数 n に対して x^n + y^n = z^n の正整数解は存在しない',
+          '全ての整数 n に対して 2^n + 3^n = 5^n が成り立つ',
+          '負の整数のみを考えたときに成り立つ等式についての命題'
+        ],
+        a: 1,
+        note: '正確には「自然数 n>2 に対して、x^n + y^n = z^n の正整数解は存在しない」というもの。'
+      },
+      {
+        q: 'この問題を最終的に証明した数学者は誰？',
+        choices: ['ピエール・ド・フェルマー', 'アンドリュー・ワイルズ', 'カール・フリードリヒ・ガウス', 'レオナルド・オイラー'],
+        a: 1,
+        note: 'アンドリュー・ワイルズ (Andrew Wiles) が1994年に証明を完成させた（1995年に修整を終える）。'
+      },
+      {
+        q: 'フェルマー自身はどのようにこの問題について書き残した？',
+        choices: [
+          '証明を詳細に書いた長い論文を出版した',
+          '「この余白はそれを書くには狭すぎる」と書き残した',
+          'この命題を証明できるのは100年後だと予想した',
+          '何も書き残していない'
+        ],
+        a: 1,
+        note: 'フェルマーは余白に「驚くべき証明がある」とだけ書き残したと伝えられる。'
+      },
+      {
+        q: 'フェルマーの最終定理の研究が発展させた分野として特に重要なのはどれ？',
+        choices: ['フラクタル幾何学', '楕円曲線とモジュラー形式', '確率論', '位相幾何学'],
+        a: 1,
+        note: 'ワイルズの証明は楕円曲線とモジュラー形式（谷山–志村予想の一部）を結びつける方法で行われた。'
+      },
+      {
+        q: 'n=2 の場合の方程式 x^2 + y^2 = z^2 の整数解は何と呼ばれるか？',
+        choices: ['素数解', 'ピタゴラス数（ピタゴラスの三つ組）', 'フェルマー数', '完全数'],
+        a: 1,
+        note: 'x^2 + y^2 = z^2 を満たす正の整数の組をピタゴラス数（ピタゴラスの三つ組）という。'
+      },
+      {
+        q: '次のうち「フェルマーの最終定理」と直接関係のないものはどれ？',
+        choices: ['谷山–志村予想', '楕円曲線', 'モジュラー形式', 'ナッシュ均衡'],
+        a: 3,
+        note: 'ナッシュ均衡はゲーム理論の概念で、フェルマーの最終定理の数学的道具とは無関係。'
+      }
+    ];
+
+    // --- アプリケーション状態 ---
+    let idx = 0; let score = 0; let selected = null; const total = QUESTIONS.length;
+    const qText = document.getElementById('q-text');
+    const choicesBox = document.getElementById('choices');
+    const bar = document.getElementById('bar');
+    const qcount = document.getElementById('qcount');
+    const nextBtn = document.getElementById('nextBtn');
+    const skipBtn = document.getElementById('skipBtn');
+    const resultEl = document.getElementById('result');
+    const quizArea = document.getElementById('quiz-area');
+    const scoreEl = document.getElementById('score');
+    const detailEl = document.getElementById('detail');
+    const retryBtn = document.getElementById('retryBtn');
+    const shareBtn = document.getElementById('shareBtn');
+
+    function render(){
+      const Q = QUESTIONS[idx];
+      qText.textContent = Q.q;
+      choicesBox.innerHTML = '';
+      Q.choices.forEach((c,i)=>{
+        const btn = document.createElement('div');
+        btn.className = 'choice';
+        btn.tabIndex = 0;
+        btn.setAttribute('role','button');
+        btn.innerHTML = `<strong>${String.fromCharCode(65+i)}</strong>. <span style="margin-left:8px">${c}</span>`;
+        btn.onclick = ()=> choose(i, btn);
+        btn.onkeydown = (e)=>{ if(e.key === 'Enter' || e.key === ' ') choose(i, btn); };
+        choicesBox.appendChild(btn);
+      });
+      selected = null; updateProgress();
+    }
+
+    function choose(i,el){
+      // clear previous selection
+      Array.from(choicesBox.children).forEach(c=>c.classList.remove('selected','correct','wrong'));
+      el.classList.add('selected');
+      selected = i;
+    }
+
+    function updateProgress(){
+      const pct = Math.round((idx/total)*100);
+      bar.style.width = pct + '%';
+      qcount.textContent = `${idx+1} / ${total}`;
+    }
+
+    nextBtn.addEventListener('click', ()=>{
+      if(selected === null){
+        // treat as skip if none chosen
+        showCorrectAndAdvance(null);
+        return;
+      }
+      const Q = QUESTIONS[idx];
+      const correct = Q.a;
+      const choiceEls = Array.from(choicesBox.children);
+      // mark correct/wrong
+      choiceEls.forEach((el,i)=>{
+        e
